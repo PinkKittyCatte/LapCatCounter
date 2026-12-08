@@ -47,7 +47,6 @@ public sealed class LapCatStatisticsManager
             MigrateDirectionalStatistics(Statistics, configuration);
         if (!migrated && Statistics.SchemaVersion < 3)
         {
-            // Historical raw sessions do not contain enough information to apply the daily cap honestly.
             Statistics.AchievementSessionCredits = 0;
             Statistics.AchievementSessionCreditsByDay = new(StringComparer.Ordinal);
         }
@@ -66,7 +65,6 @@ public sealed class LapCatStatisticsManager
         Achievements = new AchievementManager(Statistics);
         ReconcileUnlocks();
 
-        // Reconcile migrated or repaired data without producing a startup toast storm.
         var reconciliationTime = migrated
             ? Statistics.MostRecentLapUtc ?? DateTime.UtcNow.AddHours(-3)
             : DateTime.UtcNow;
@@ -117,15 +115,21 @@ public sealed class LapCatStatisticsManager
             {
                 Statistics.AchievementSessionsISatInTheirLaps++;
                 character.AchievementSessionsISatInTheirLap++;
+                character.SocialProgress.VisitingCredits++;
             }
             else if (role == LapInteractionRole.OtherSittingInMyLap)
             {
                 Statistics.AchievementSessionsTheySatInMyLap++;
                 character.AchievementSessionsTheySatInMyLap++;
+                character.SocialProgress.HostingCredits++;
             }
         }
         if (isCurrentOrLaterDay)
         {
+            if (role == LapInteractionRole.SittingInOtherLap)
+                AddUniqueDay(character.SocialProgress.VisitedDays, day);
+            else if (role == LapInteractionRole.OtherSittingInMyLap)
+                AddUniqueDay(character.SocialProgress.HostedDays, day);
             AddUniqueDay(Statistics.DistinctLapDays, day);
             if (AddUniqueDay(character.CreditedVisitDays, day))
                 Statistics.CreditedVisits++;
@@ -149,11 +153,13 @@ public sealed class LapCatStatisticsManager
         {
             Statistics.TimeISatInTheirLapsSeconds = SaturatingAdd(Statistics.TimeISatInTheirLapsSeconds, seconds);
             character.TimeISatInTheirLapSeconds = SaturatingAdd(character.TimeISatInTheirLapSeconds, seconds);
+            character.SocialProgress.VisitingSeconds = SaturatingAdd(character.SocialProgress.VisitingSeconds, seconds);
         }
         else if (role == LapInteractionRole.OtherSittingInMyLap)
         {
             Statistics.TimeTheySatInMyLapSeconds = SaturatingAdd(Statistics.TimeTheySatInMyLapSeconds, seconds);
             character.TimeTheySatInMyLapSeconds = SaturatingAdd(character.TimeTheySatInMyLapSeconds, seconds);
+            character.SocialProgress.HostingSeconds = SaturatingAdd(character.SocialProgress.HostingSeconds, seconds);
         }
         Statistics.LongestSessionSeconds = Math.Max(Statistics.LongestSessionSeconds, seconds);
         character.LongestSessionSeconds = Math.Max(character.LongestSessionSeconds, seconds);
@@ -412,6 +418,14 @@ public sealed class LapCatStatisticsManager
             character.TimeISatInTheirLapSeconds = Math.Min(character.TimeISatInTheirLapSeconds, character.TotalLapTimeSeconds);
             character.TimeTheySatInMyLapSeconds = Math.Min(character.TimeTheySatInMyLapSeconds, character.TotalLapTimeSeconds);
             character.LongestSessionSeconds = Math.Clamp(character.LongestSessionSeconds, 0, character.TotalLapTimeSeconds);
+            character.SocialProgress ??= new();
+            var social = character.SocialProgress;
+            social.VisitedDays = NormalizeDays(social.VisitedDays ?? new());
+            social.HostedDays = NormalizeDays(social.HostedDays ?? new());
+            social.VisitingSeconds = Math.Clamp(social.VisitingSeconds, 0, character.TimeISatInTheirLapSeconds);
+            social.HostingSeconds = Math.Clamp(social.HostingSeconds, 0, character.TimeTheySatInMyLapSeconds);
+            social.VisitingCredits = Math.Clamp(social.VisitingCredits, 0, character.AchievementSessionsISatInTheirLap);
+            social.HostingCredits = Math.Clamp(social.HostingCredits, 0, character.AchievementSessionsTheySatInMyLap);
             character.CreditedVisitDays = NormalizeDays(character.CreditedVisitDays ?? new());
             character.FirstSeenUtc = ValidateTimestamp(character.FirstSeenUtc);
             character.LastSeenUtc = ValidateTimestamp(character.LastSeenUtc);

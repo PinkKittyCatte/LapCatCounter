@@ -1,5 +1,8 @@
 using LapCatCounter.Statistics;
 using System.Collections.Generic;
+using System;
+using System.Globalization;
+using System.Linq;
 
 namespace LapCatCounter.Achievements;
 
@@ -120,7 +123,54 @@ public static class AchievementCatalog
             AchievementStatistic.AchievementSessionsISatInTheirLaps),
         new("favorite_seat", "Favorite Seat", "Host LapCats 1,000 times.", 1_000,
             AchievementStatistic.AchievementSessionsTheySatInMyLap),
+        new("social_trade_places", "Trading Places", "Visit and host the same LapCat. Counts new progress after this update.", 1,
+            CustomEvaluator: s => s.Characters.Values.Count(c => c.SocialProgress.VisitedDays.Count > 0 && c.SocialProgress.HostedDays.Count > 0)),
+        new("social_balanced", "Perfectly Balanced", "Earn 20 visiting credits and 20 hosting credits after this update. The shared daily cap still applies.", 20,
+            CustomEvaluator: s => Math.Min(s.Characters.Values.Sum(c => c.SocialProgress.VisitingCredits),
+                s.Characters.Values.Sum(c => c.SocialProgress.HostingCredits))),
+        new("social_open_house", "Open House", "Host 5 different LapCats on one local day after this update.", 5,
+            CustomEvaluator: s => MostPartnersOnOneDay(s, hosting: true)),
+        new("social_scenic_route", "The Scenic Route", "Visit 5 different laps on one local day after this update.", 5,
+            CustomEvaluator: s => MostPartnersOnOneDay(s, hosting: false)),
+        new("social_cozy_circuit", "Cozy Circuit", "Share at least 30 minutes of lap time with each of 5 LapCats after this update.", 5,
+            CustomEvaluator: s => s.Characters.Values.Count(c => c.SocialProgress.VisitingSeconds >= 30 * 60 - Math.Min(30 * 60, c.SocialProgress.HostingSeconds))),
+        new("social_shared_custody", "Shared Custody", "With the same LapCat, spend an hour visiting and an hour hosting after this update.", 60 * 60,
+            CustomEvaluator: s => s.Characters.Values.Select(c => Math.Min(c.SocialProgress.VisitingSeconds,
+                c.SocialProgress.HostingSeconds)).DefaultIfEmpty(0).Max(), IsDuration: true),
+        new("social_inner_circle", "Inner Circle", "Share laps with each of 3 LapCats on 5 different local days after this update.", 3,
+            CustomEvaluator: s => s.Characters.Values.Count(c => SocialDays(c).Count() >= 5)),
+        new("social_weekend", "Weekend Retreat", "Share laps with the same LapCat on Saturday and the following Sunday after this update.", 1,
+            CustomEvaluator: WeekendRetreat),
+        new("social_weekly_rounds", "Weekly Rounds", "Share laps on every day of the week after this update; the days need not be consecutive.", 7,
+            CustomEvaluator: s => s.Characters.Values.SelectMany(SocialDays).Select(ParseSocialDay)
+                .Select(d => d.DayOfWeek).Distinct().LongCount()),
+        new("social_lap_relay", "Lap Relay", "Both visit and host each of 3 different LapCats on the same local day after this update.", 3,
+            CustomEvaluator: s => s.Characters.Values.SelectMany(c => c.SocialProgress.VisitedDays
+                    .Intersect(c.SocialProgress.HostedDays, StringComparer.Ordinal))
+                .GroupBy(day => day, StringComparer.Ordinal).Select(g => g.LongCount()).DefaultIfEmpty(0).Max()),
     };
+
+    private static IEnumerable<string> SocialDays(LapCatCharacterStatistics character)
+        => character.SocialProgress.VisitedDays.Union(character.SocialProgress.HostedDays, StringComparer.Ordinal);
+
+    private static DateTime ParseSocialDay(string day)
+        => DateTime.ParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static long MostPartnersOnOneDay(LapCatStatistics statistics, bool hosting)
+        => statistics.Characters.Values.SelectMany(c => (hosting ? c.SocialProgress.HostedDays : c.SocialProgress.VisitedDays)
+                .Distinct(StringComparer.Ordinal))
+            .GroupBy(day => day, StringComparer.Ordinal).Select(g => g.LongCount()).DefaultIfEmpty(0).Max();
+
+    private static long WeekendRetreat(LapCatStatistics statistics)
+    {
+        foreach (var character in statistics.Characters.Values)
+        {
+            var days = SocialDays(character).Select(ParseSocialDay).ToHashSet();
+            if (days.Any(day => day.DayOfWeek == DayOfWeek.Saturday && days.Contains(day.AddDays(1))))
+                return 1;
+        }
+        return 0;
+    }
 
     private static long MostCreditedDaysForOneCharacter(LapCatStatistics statistics)
     {

@@ -4,6 +4,7 @@ using Dalamud.Interface.Colors;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Dalamud.Utility;
 using LapCatCounter;
 using LapCatCounter.Achievements;
 using LapCatCounter.Statistics;
@@ -32,8 +33,7 @@ public sealed class MainWindow : Window
     private readonly LapCatCounterPlugin plugin;
 
     private string search = "";
-    private bool sortByLapsDesc = true;
-    private bool sortByNameAsc = true;
+    private int tableGeneration;
     private bool showOnlyRecent = false;
     private int recentMinutes = 60;
     private bool openResetPopupThisFrame;
@@ -71,6 +71,12 @@ public sealed class MainWindow : Window
         IsOpen = true;
         selectAchievementsTab = true;
         focusedAchievementId = achievementId;
+    }
+
+    public override void OnClose()
+    {
+        tableGeneration++;
+        base.OnClose();
     }
 
     public override void PreDraw()
@@ -164,6 +170,15 @@ public sealed class MainWindow : Window
 
         ImGui.SameLine();
         UiWidgets.Pill("CHAT MODE", ImGuiColors.HealerGreen);
+
+        var discordButtonWidth = ImGui.CalcTextSize("Join Discord").X + 24 * ImGuiHelpers.GlobalScale;
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(),
+            ImGui.GetWindowContentRegionMax().X - discordButtonWidth));
+        if (UiWidgets.SmallPillButton("Join Discord", new Vector4(0.78f, 0.66f, 0.98f, 1.00f)))
+            Util.OpenLink("https://discord.gg/FMdpFZUfHs");
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Join Tangy's plugin Discord for support and updates.");
 
         var indentX = 14 * ImGuiHelpers.GlobalScale;
         ImGui.SetCursorPosX(titlePos.X + indentX);
@@ -339,10 +354,11 @@ public sealed class MainWindow : Window
         DrawSharedToolbar();
         ImGui.Spacing();
 
-        var rows = ApplyPeopleFilters(tracker.TopPeople(200));
+        var rows = ApplyPeopleFilters(tracker.TopPeople(int.MaxValue));
 
         var avail = ImGui.GetContentRegionAvail();
-        using var table = ImRaii.Table("lapcat.people.table", 7,
+        using var table = ImRaii.Table($"lapcat.people.table.{tableGeneration}", 7,
+            ImGuiTableFlags.Sortable | ImGuiTableFlags.SortTristate | ImGuiTableFlags.NoSavedSettings |
             ImGuiTableFlags.RowBg |
             ImGuiTableFlags.BordersInnerH |
             ImGuiTableFlags.BordersOuter |
@@ -353,14 +369,15 @@ public sealed class MainWindow : Window
         if (!table) return;
 
         ImGui.TableSetupScrollFreeze(0, 1);
-        ImGui.TableSetupColumn("#", ImGuiTableColumnFlags.WidthFixed, 40 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("Sessions", ImGuiTableColumnFlags.WidthFixed, 90 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Last Lap", ImGuiTableColumnFlags.WidthFixed, 170 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed, 220 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthFixed, 120 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Longest", ImGuiTableColumnFlags.WidthFixed, 100 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("#", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, 40 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending);
+        ImGui.TableSetupColumn("Sessions", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending, 90 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("Last Lap", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending, 170 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, 85 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending, 120 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("Longest", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending, 100 * ImGuiHelpers.GlobalScale);
         ImGui.TableHeadersRow();
+        rows = ApplyTableSort(rows, directions: false);
 
         int idx = 0;
         foreach (var p in rows)
@@ -402,10 +419,11 @@ public sealed class MainWindow : Window
         DrawSharedToolbar();
         ImGui.Spacing();
 
-        var rows = ApplyPeopleFilters(tracker.TopPeople(200));
+        var rows = ApplyPeopleFilters(tracker.TopPeople(int.MaxValue));
 
         var avail = ImGui.GetContentRegionAvail();
-        using var table = ImRaii.Table("lapcat.directions.table", 8,
+        using var table = ImRaii.Table($"lapcat.directions.table.{tableGeneration}", 8,
+            ImGuiTableFlags.Sortable | ImGuiTableFlags.SortTristate | ImGuiTableFlags.NoSavedSettings |
             ImGuiTableFlags.RowBg |
             ImGuiTableFlags.BordersInnerH |
             ImGuiTableFlags.BordersOuter |
@@ -416,15 +434,16 @@ public sealed class MainWindow : Window
         if (!table) return;
 
         ImGui.TableSetupScrollFreeze(0, 1);
-        ImGui.TableSetupColumn("#", ImGuiTableColumnFlags.WidthFixed, 40 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("In Their Lap", ImGuiTableColumnFlags.WidthFixed, 100 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthFixed, 120 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("In My Lap", ImGuiTableColumnFlags.WidthFixed, 100 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthFixed, 120 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Last Lap", ImGuiTableColumnFlags.WidthFixed, 160 * ImGuiHelpers.GlobalScale);
-        ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed, 220 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("#", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, 40 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending);
+        ImGui.TableSetupColumn("In Their Lap", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending, 100 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending, 120 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("In My Lap", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending, 100 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending, 120 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("Last Lap", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending, 160 * ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, 85 * ImGuiHelpers.GlobalScale);
         ImGui.TableHeadersRow();
+        rows = ApplyTableSort(rows, directions: true);
 
         int idx = 0;
         foreach (var p in rows)
@@ -482,32 +501,13 @@ public sealed class MainWindow : Window
             showOnlyRecent = onlyRecent;
 
         ImGui.SameLine();
-        using var disabled = ImRaii.Disabled(!showOnlyRecent);
-        ImGui.SetNextItemWidth(90 * ImGuiHelpers.GlobalScale);
-        int mins = recentMinutes;
-        if (ImGui.InputInt("min", ref mins, 1, 10))
-            recentMinutes = Math.Clamp(mins, 1, 60 * 24 * 7);
-
-        ImGui.SameLine();
-        ImGui.Separator();
-        ImGui.SameLine();
-
-        if (UiWidgets.SmallPillButton(sortByLapsDesc ? "Sort: Sessions ?" : "Sort: Sessions ?", new Vector4(0.78f, 0.66f, 0.98f, 1.00f)))
+        using (ImRaii.Disabled(!showOnlyRecent))
         {
-            sortByLapsDesc = !sortByLapsDesc;
-            sortByNameAsc = false;
+            ImGui.SetNextItemWidth(90 * ImGuiHelpers.GlobalScale);
+            int mins = recentMinutes;
+            if (ImGui.InputInt("min", ref mins, 1, 10))
+                recentMinutes = Math.Clamp(mins, 1, 60 * 24 * 7);
         }
-
-        ImGui.SameLine();
-
-        if (UiWidgets.SmallPillButton(sortByNameAsc ? "Sort: Name A?Z" : "Sort: Name Z?A", ImGuiColors.TankBlue))
-        {
-            sortByNameAsc = !sortByNameAsc;
-            sortByLapsDesc = false;
-        }
-
-        ImGui.SameLine();
-        ImGui.Separator();
         ImGui.SameLine();
 
         if (UiWidgets.SmallPillButton("Copy totals", ImGuiColors.DalamudGrey2))
@@ -538,29 +538,54 @@ public sealed class MainWindow : Window
             rows = rows.Where(p => p.LastLapUtc >= cutoff).ToList();
         }
 
-        if (sortByLapsDesc)
-            rows = rows.OrderByDescending(p => p.LapCount).ThenBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
-        else if (sortByNameAsc)
-            rows = rows.OrderBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase).ThenByDescending(p => p.LapCount).ToList();
-        else
-            rows = rows.OrderByDescending(p => p.DisplayName, StringComparer.OrdinalIgnoreCase).ThenByDescending(p => p.LapCount).ToList();
-
         return rows;
+    }
+
+    private static System.Collections.Generic.List<Configuration.PersonStats> ApplyTableSort(
+        System.Collections.Generic.List<Configuration.PersonStats> rows, bool directions)
+    {
+        var specs = ImGui.TableGetSortSpecs();
+        if (specs.SpecsCount == 0)
+            return rows;
+
+        var spec = specs.Specs;
+        var descending = spec.SortDirection == ImGuiSortDirection.Descending;
+        var column = spec.ColumnIndex;
+        System.Collections.Generic.List<Configuration.PersonStats> Sort<T>(Func<Configuration.PersonStats, T> key,
+            System.Collections.Generic.IComparer<T>? comparer = null)
+            => (descending ? rows.OrderByDescending(key, comparer) : rows.OrderBy(key, comparer))
+                .ThenBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(p => p.Key, StringComparer.Ordinal).ToList();
+
+        specs.SpecsDirty = false;
+        if (column == 1)
+            return Sort(p => p.DisplayName, StringComparer.OrdinalIgnoreCase);
+        if (directions)
+        {
+            return column switch
+            {
+                2 => Sort(p => p.TimesISatInTheirLap),
+                3 => Sort(p => p.TimeISatInTheirLapSeconds),
+                4 => Sort(p => p.TimesTheySatInMyLap),
+                5 => Sort(p => p.TimeTheySatInMyLapSeconds),
+                6 => Sort(p => p.LastLapUtc),
+                _ => rows,
+            };
+        }
+
+        return column switch
+        {
+            2 => Sort(p => p.LapCount),
+            3 => Sort(p => p.LastLapUtc),
+            5 => Sort(p => p.TotalLapSeconds),
+            6 => Sort(p => p.LongestLapSeconds),
+            _ => rows,
+        };
     }
 
     private void DrawPersonActions(Configuration.PersonStats p, int idx)
     {
         ImGui.PushID(p.Key ?? p.DisplayName ?? idx.ToString(CultureInfo.InvariantCulture));
-
-        if (UiWidgets.SmallPillButton("Copy", ImGuiColors.DalamudGrey2))
-            ImGui.SetClipboardText(p.DisplayName);
-
-        ImGui.SameLine();
-
-        if (UiWidgets.SmallPillButton("Key", ImGuiColors.DalamudGrey2))
-            ImGui.SetClipboardText(p.Key ?? "");
-
-        ImGui.SameLine();
 
         if (UiWidgets.SmallPillButton("Reset", ImGuiColors.DalamudRed))
         {

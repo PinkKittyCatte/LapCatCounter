@@ -6,7 +6,7 @@ namespace LapCatCounter.Statistics;
 
 public sealed class LapCatStatistics
 {
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public long TotalRawSessions { get; set; }
@@ -39,6 +39,7 @@ public sealed class LapCatStatistics
 
 public sealed class LapCatCharacterStatistics
 {
+    public SocialAchievementProgress SocialProgress { get; set; } = new();
     public string DisplayName { get; set; } = "";
     public long TotalRawSessions { get; set; }
     public long AchievementSessionsISatInTheirLap { get; set; }
@@ -53,4 +54,14 @@ public sealed class LapCatCharacterStatistics
     public long LongestSessionSeconds { get; set; }
     public DateTime? FirstSeenUtc { get; set; }
     public DateTime? LastSeenUtc { get; set; }
+}
+
+public sealed class SocialAchievementProgress
+{
+    public List<string> VisitedDays { get; set; } = new();
+    public List<string> HostedDays { get; set; } = new();
+    public long VisitingSeconds { get; set; }
+    public long HostingSeconds { get; set; }
+    public long VisitingCredits { get; set; }
+    public long HostingCredits { get; set; }
 }

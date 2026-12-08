@@ -2,8 +2,8 @@
     "Author":  "PinkKitty",
     "Name":  "Lap Cat Counter",
     "Punchline":  "Counts both sides of every shared lap :3",
-    "Description":  "Tracks the laps you sit in, the LapCats who sit in yours, time spent together, streaks, personal stats, and 60 local achievements.",
+    "Description":  "Tracks the laps you sit in, the lap cats who sit in yours, time spent together, streaks, personal stats, and 80 local achievements. New Discord!",
     "InternalName":  "LapCatCounter",
-    "AssemblyVersion":  "1.1.1.1",
+    "AssemblyVersion":  "1.1.2.0",
     "ApplicableVersion":  "any"
 }
