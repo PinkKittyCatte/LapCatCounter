@@ -10,6 +10,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using LapCatCounter.Achievements;
 using LapCatCounter.Statistics;
+using LapCatCounter.Leaderboard;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -28,6 +29,7 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
     private readonly IPluginLog log;
     private readonly IClientState clientState;
     private readonly IToastGui toast;
+    internal LeaderboardClient? Leaderboard { get; }
 
     private readonly WindowSystem ws = new("LapCatCounter");
 
@@ -82,7 +84,6 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
         if (cfg.Version < 4)
         {
             cfg.Version = 4;
-            // New boolean members retain their initializer when absent from old configuration JSON.
             cfg.ShowAchievementNotifications = true;
             changed = true;
         }
@@ -135,6 +136,21 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
                     log.Warning(exception, message);
             },
             SaveConfig);
+        try
+        {
+            Leaderboard = new LeaderboardClient(new LeaderboardSettingsStore(pi.GetPluginConfigDirectory()),
+                cancellation => framework.RunOnFrameworkThread(() =>
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    var stats = statisticsManager.Statistics;
+                    var active = (long)Math.Floor(tracker.CurrentLapTime.TotalSeconds);
+                    return new LeaderboardTotals(stats.TotalLapTimeSeconds + active,stats.TotalRawSessions);
+                }).WaitAsync(cancellation));
+        }
+        catch (Exception ex)
+        {
+            log.Warning(ex,"[LapCatCounter] Leaderboard could not initialize.");
+        }
         tracker.AttachStatistics(statisticsManager);
         tracker.SessionStarted += OnSessionStarted;
         tracker.SessionEnded += OnSessionEnded;
@@ -186,10 +202,14 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
     }
 
     private void OnSessionStarted(LapSessionStarted session)
-        => statisticsManager.SessionStarted(session.CharacterKey, session.DisplayName, session.Role, session.StartedUtc, DateTime.Now);
+    {
+        statisticsManager.SessionStarted(session.CharacterKey, session.DisplayName, session.Role, session.StartedUtc, DateTime.Now);
+    }
 
     private void OnSessionEnded(LapSessionEnded session)
-        => statisticsManager.SessionEnded(session.CharacterKey, session.DisplayName, session.Role, session.Duration, session.EndedUtc);
+    {
+        statisticsManager.SessionEnded(session.CharacterKey, session.DisplayName, session.Role, session.Duration, session.EndedUtc);
+    }
 
     private void OnAchievementUnlocked(AchievementDefinition achievement)
     {
@@ -343,6 +363,7 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
 
     public void Dispose()
     {
+        Leaderboard?.Dispose();
         tracker.ResetCurrent();
         statisticsManager.Save();
         SaveConfig();

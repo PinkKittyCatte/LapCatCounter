@@ -3,6 +3,7 @@ using Dalamud.Interface.Colors;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using System.Numerics;
+using System;
 
 namespace LapCatCounter;
 
@@ -84,6 +85,53 @@ internal static class UiWidgets
         ImGui.PopStyleVar(2);
         ImGui.PopStyleColor(3);
         return clicked;
+    }
+
+    public static SettingsPanel SettingsSection(string title) => new SettingsPanel(title);
+
+    internal ref struct SettingsPanel
+    {
+        private ImRaii.GroupDisposable group;
+        private readonly Vector2 origin;
+        private readonly float width;
+        private readonly float scale;
+
+        public SettingsPanel(string title)
+        {
+            scale = ImGuiHelpers.GlobalScale;
+            origin = ImGui.GetCursorScreenPos() + new Vector2(8 * scale,0);
+            width = Math.Max(1,ImGui.GetContentRegionAvail().X - 16 * scale);
+            group = ImRaii.Group();
+            ImGui.Indent(24 * scale);
+            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + Math.Max(1,width - 32 * scale));
+            ImGui.SetCursorScreenPos(origin + new Vector2(16,16) * scale);
+            using (ImRaii.PushColor(ImGuiCol.Text,new Vector4(0.94f,0.9f,1f,1f)))
+            {
+                ImGui.SetWindowFontScale(1.25f);
+                var titlePosition = ImGui.GetCursorScreenPos();
+                ImGui.TextUnformatted(title);
+                var nextPosition = new Vector2(titlePosition.X,ImGui.GetItemRectMax().Y + 12 * scale);
+                ImGui.SetCursorScreenPos(titlePosition + new Vector2(0.65f * scale,0));
+                ImGui.TextUnformatted(title);
+                ImGui.SetCursorScreenPos(nextPosition);
+                ImGui.SetWindowFontScale(1f);
+            }
+        }
+
+        public void Dispose()
+        {
+            var bottom = ImGui.GetItemRectMax().Y + 16 * scale;
+            ImGui.PopTextWrapPos();
+            ImGui.Unindent(24 * scale);
+            ImGui.SetCursorScreenPos(new Vector2(origin.X,bottom));
+            ImGui.Dummy(new Vector2(width,0));
+            group.Dispose();
+            ImGui.GetWindowDrawList().AddRect(origin,
+                new Vector2(origin.X + width,bottom),
+                ImGui.ColorConvertFloat4ToU32(new Vector4(0.58f,0.48f,0.76f,0.3f)),
+                10 * scale);
+            ImGui.SetCursorScreenPos(new Vector2(origin.X - 8 * scale,bottom + 16 * scale));
+        }
     }
 
     public static void SectionHeader(string text)

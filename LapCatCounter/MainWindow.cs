@@ -8,6 +8,7 @@ using Dalamud.Utility;
 using LapCatCounter;
 using LapCatCounter.Achievements;
 using LapCatCounter.Statistics;
+using LapCatCounter.Leaderboard;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -32,6 +33,7 @@ public sealed class MainWindow : Window
     private readonly EmoteHook? emoteHook;
     private readonly LapCatCounterPlugin plugin;
 
+    private readonly LeaderboardUi leaderboardUi = new();
     private string search = "";
     private int tableGeneration;
     private bool showOnlyRecent = false;
@@ -76,6 +78,7 @@ public sealed class MainWindow : Window
     public override void OnClose()
     {
         tableGeneration++;
+        plugin.Leaderboard?.SetViewing(false);
         base.OnClose();
     }
 
@@ -93,15 +96,15 @@ public sealed class MainWindow : Window
 
     public override void Draw()
     {
-        DrawHeader();
-
-        ImGui.Spacing();
-        DrawTopCards();
-
-        ImGui.Spacing();
+        var leaderboardVisible = false;
         using var tabs = ImRaii.TabBar("lapcat.tabs", ImGuiTabBarFlags.None);
         if (tabs)
         {
+            if (ImGui.TabItemButton("Join Discord",ImGuiTabItemFlags.Trailing))
+                Util.OpenLink(LeaderboardProtocol.Discord);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Join the plugin support Discord.");
+
             using (var tab = ImRaii.TabItem("People"))
             if (tab)
                 DrawPeopleTab();
@@ -124,18 +127,23 @@ public sealed class MainWindow : Window
             if (tab)
                 DrawStatisticsTab();
 
+            using (var tab = ImRaii.TabItem("Leaderboard"))
+            if (tab)
+            {
+                leaderboardVisible = true;
+                leaderboardUi.DrawBoard(plugin.Leaderboard);
+            }
+
             using (var tab = ImRaii.TabItem("Settings"))
             if (tab)
                 DrawSettingsTab();
-
-            using (var tab = ImRaii.TabItem("About"))
-            if (tab)
-                DrawAboutTab();
 
             using (var tab = ImRaii.TabItem("Debug"))
             if (tab)
                 DrawDebugTab();
         }
+
+        plugin.Leaderboard?.SetViewing(leaderboardVisible);
 
         if (openResetPopupThisFrame)
         {
@@ -151,41 +159,6 @@ public sealed class MainWindow : Window
 
         DrawResetModal();
         DrawResetAllModal();
-    }
-
-    private void DrawHeader()
-    {
-        using var header = ImRaii.Child("lapcat.header", new Vector2(0, 64 * ImGuiHelpers.GlobalScale), false,
-            ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
-
-        var titlePos = ImGui.GetCursorPos();
-
-        UiWidgets.AccentBar(new Vector4(0.78f, 0.66f, 0.98f, 1.00f));
-
-        ImGui.SameLine(0, 14 * ImGuiHelpers.GlobalScale);
-        ImGui.SetCursorPosY(titlePos.Y + 6 * ImGuiHelpers.GlobalScale);
-        ImGui.PushFont(UiBuilder.DefaultFont);
-        ImGui.TextUnformatted("Lap Cat Counter");
-        ImGui.PopFont();
-
-        ImGui.SameLine();
-        UiWidgets.Pill("CHAT MODE", ImGuiColors.HealerGreen);
-
-        var discordButtonWidth = ImGui.CalcTextSize("Join Discord").X + 24 * ImGuiHelpers.GlobalScale;
-        ImGui.SameLine();
-        ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(),
-            ImGui.GetWindowContentRegionMax().X - discordButtonWidth));
-        if (UiWidgets.SmallPillButton("Join Discord", new Vector4(0.78f, 0.66f, 0.98f, 1.00f)))
-            Util.OpenLink("https://discord.gg/FMdpFZUfHs");
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Join Tangy's plugin Discord for support and updates.");
-
-        var indentX = 14 * ImGuiHelpers.GlobalScale;
-        ImGui.SetCursorPosX(titlePos.X + indentX);
-        ImGui.SetCursorPosY(titlePos.Y + 38 * ImGuiHelpers.GlobalScale);
-        ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey);
-        ImGui.TextUnformatted("Track laps you sit in • /lapcat to open • /lapcatcount to print totals • /lapdebug");
-        ImGui.PopStyleColor();
     }
 
     private void DrawTopCards()
@@ -320,15 +293,14 @@ public sealed class MainWindow : Window
             footer: footer6);
 
         ImGui.Spacing();
-        using var summary = ImRaii.Child("lapcat.direction.summary", new Vector2(0, 56 * ImGuiHelpers.GlobalScale), false,
-            ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        using var summary = ImRaii.Group();
 
         ImGui.AlignTextToFramePadding();
         if (UiWidgets.SmallPillButton($"Toggle Stats: {GetTopStatsViewLabel()}", new Vector4(0.78f, 0.66f, 0.98f, 1.00f)))
             CycleTopStatsView();
 
         ImGui.SameLine(0, 12 * ImGuiHelpers.GlobalScale);
-        ImGui.TextUnformatted("Toggle between combined, sat-in, and sat-on totals.");
+        ImGui.TextWrapped("Toggle between combined, sat-in, and sat-on totals.");
     }
 
     private string GetTopStatsViewLabel()
@@ -351,6 +323,8 @@ public sealed class MainWindow : Window
 
     private void DrawPeopleTab()
     {
+        DrawTopCards();
+        ImGui.Spacing();
         DrawSharedToolbar();
         ImGui.Spacing();
 
@@ -416,6 +390,8 @@ public sealed class MainWindow : Window
 
     private void DrawDirectionsTab()
     {
+        DrawTopCards();
+        ImGui.Spacing();
         DrawSharedToolbar();
         ImGui.Spacing();
 
@@ -485,37 +461,54 @@ public sealed class MainWindow : Window
 
     private void DrawSharedToolbar()
     {
-        using var toolbar = ImRaii.Child("lapcat.people.toolbar", new Vector2(0, 58 * ImGuiHelpers.GlobalScale), false,
-            ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
-
+        var scale = ImGuiHelpers.GlobalScale;
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var available = ImGui.GetContentRegionAvail().X;
+        var recentWidth = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X
+            + ImGui.CalcTextSize("Recent only").X + 2 * gap + 76 * scale + ImGui.CalcTextSize("minutes").X;
+        var actionsWidth = ImGui.CalcTextSize("Copy totals").X + ImGui.CalcTextSize("Reset all...").X + 48 * scale + gap;
+        var labelWidth = ImGui.CalcTextSize("Search").X + gap;
+        var inline = available - recentWidth - actionsWidth - labelWidth - 2 * gap >= 180 * scale;
+        using var toolbar = ImRaii.Group();
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Search");
-
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(260 * ImGuiHelpers.GlobalScale);
-        ImGui.InputTextWithHint("##lapcat.search", "Name or key…", ref search, 120);
+        ImGui.SetNextItemWidth(Math.Max(80 * scale,inline
+            ? available - recentWidth - actionsWidth - labelWidth - 2 * gap
+            : available - labelWidth));
+        ImGui.InputTextWithHint("##lapcat.search","Search names...",ref search,120);
+        if(inline) ImGui.SameLine();
+        DrawRecentFilter();
+        if(inline || available >= recentWidth + actionsWidth + gap)
+            ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(),ImGui.GetWindowContentRegionMax().X - actionsWidth));
+        DrawToolbarActions();
+    }
 
+    private void DrawRecentFilter()
+    {
+        using var filter = ImRaii.Group();
+        var onlyRecent = showOnlyRecent;
+        if(ImGui.Checkbox("Recent only",ref onlyRecent)) showOnlyRecent = onlyRecent;
         ImGui.SameLine();
-        bool onlyRecent = showOnlyRecent;
-        if (ImGui.Checkbox("Recent only", ref onlyRecent))
-            showOnlyRecent = onlyRecent;
-
-        ImGui.SameLine();
-        using (ImRaii.Disabled(!showOnlyRecent))
+        using(ImRaii.Disabled(!showOnlyRecent))
         {
-            ImGui.SetNextItemWidth(90 * ImGuiHelpers.GlobalScale);
-            int mins = recentMinutes;
-            if (ImGui.InputInt("min", ref mins, 1, 10))
-                recentMinutes = Math.Clamp(mins, 1, 60 * 24 * 7);
+            ImGui.SetNextItemWidth(76 * ImGuiHelpers.GlobalScale);
+            var minutes = recentMinutes;
+            if(ImGui.InputInt("##lapcat.recent.minutes",ref minutes,0,0))
+                recentMinutes = Math.Clamp(minutes,1,60 * 24 * 7);
+            ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("minutes");
         }
-        ImGui.SameLine();
+    }
 
-        if (UiWidgets.SmallPillButton("Copy totals", ImGuiColors.DalamudGrey2))
+    private void DrawToolbarActions()
+    {
+        using var actions = ImRaii.Group();
+        if(UiWidgets.SmallPillButton("Copy totals",ImGuiColors.DalamudGrey2))
             ImGui.SetClipboardText(BuildTotalsText());
-
         ImGui.SameLine();
-
-        if (UiWidgets.SmallPillButton("Reset all…", ImGuiColors.DalamudRed))
+        if(UiWidgets.SmallPillButton("Reset all...",ImGuiColors.DalamudRed))
             openResetAllPopupThisFrame = true;
     }
 
@@ -599,30 +592,42 @@ public sealed class MainWindow : Window
 
     private void DrawSettingsTab()
     {
-        ImGui.TextUnformatted("Settings");
-        ImGui.Separator();
-
-        bool require = cfg.RequireSitEmote;
-        if (ImGui.Checkbox("Require /sit or /groundsit before counting", ref require))
+        using var settingsSpacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing,new Vector2(10,10) * ImGuiHelpers.GlobalScale);
+        using var settingsPage = ImRaii.Child("lapcat.settings.page",new Vector2(0,0),false);
+        if (!settingsPage) return;
+        using (UiWidgets.SettingsSection("Lap tracking"))
         {
-            cfg.RequireSitEmote = require;
-            save();
+            bool require = cfg.RequireSitEmote;
+            if (ImGui.Checkbox("Require /sit or /groundsit before counting", ref require))
+            {
+                cfg.RequireSitEmote = require;
+                save();
+            }
         }
-
-        bool notifications = cfg.ShowAchievementNotifications;
-        if (ImGui.Checkbox("Show Achievement Toasts", ref notifications))
+        using (UiWidgets.SettingsSection("Achievement notifications"))
         {
-            cfg.ShowAchievementNotifications = notifications;
-            save();
+            bool notifications = cfg.ShowAchievementNotifications;
+            if (ImGui.Checkbox("Show achievement toasts", ref notifications))
+            {
+                cfg.ShowAchievementNotifications = notifications;
+                save();
+            }
+            ImGui.TextUnformatted("Affects popup notifications only.");
+    
         }
-
-        ImGui.TextColored(ImGuiColors.DalamudGrey2,
-            "Controls only the popup toast. Achievements and clickable chat messages remain active.");
+        leaderboardUi.DrawSettings(plugin.Leaderboard);
     }
+
 
     private void DrawAchievementsTab()
     {
+        DrawTopCards();
+        ImGui.Spacing();
         ImGui.TextUnformatted("Achievements");
+        ImGui.SameLine();
+        var achievements = statisticsManager.Achievements;
+        var unlockedCount = achievements.Definitions.Count(achievements.IsUnlocked);
+        ImGui.TextColored(new Vector4(0.65f,0.84f,1f,1f),$"{unlockedCount}/{achievements.Definitions.Count}");
         ImGui.Separator();
         using var tabs = ImRaii.TabBar("lapcat.achievements.tabs");
         if (!tabs)
@@ -673,6 +678,8 @@ public sealed class MainWindow : Window
 
     private void DrawStatisticsTab()
     {
+        DrawTopCards();
+        ImGui.Spacing();
         var stats = statisticsManager.Statistics;
         ImGui.TextUnformatted("Lifetime Statistics");
         ImGui.Separator();
@@ -718,15 +725,10 @@ public sealed class MainWindow : Window
             ? utc.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture)
             : "Tracking begins with this update";
 
-    private void DrawAboutTab()
-    {
-        ImGui.TextUnformatted("About");
-        ImGui.Separator();
-        ImGui.TextUnformatted("Lap Cat Counter counts how many laps you sit in and for how long :3");
-    }
-
     private void DrawDebugTab()
     {
+        DrawTopCards();
+        ImGui.Spacing();
         ImGui.TextUnformatted("Debug");
         ImGui.Separator();
 
