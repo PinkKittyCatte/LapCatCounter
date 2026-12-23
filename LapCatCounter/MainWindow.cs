@@ -34,6 +34,8 @@ public sealed class MainWindow : Window
     private readonly LapCatCounterPlugin plugin;
 
     private readonly LeaderboardUi leaderboardUi = new();
+    private ImGuiDir previousMenuButtonPosition;
+    private readonly TitleBarButton collapseButton;
     private string search = "";
     private int tableGeneration;
     private bool showOnlyRecent = false;
@@ -66,6 +68,29 @@ public sealed class MainWindow : Window
             MaximumSize = new Vector2(1200, 1000),
         };
         RespectCloseHotkey = true;
+        ShowCloseButton = false;
+        TitleBarButtons.Add(new TitleBarButton
+        {
+            Icon = FontAwesomeIcon.Times,
+            IconOffset = new Vector2(2.5f,1),
+            Priority = -1,
+            Click = _ => IsOpen = false,
+            ShowTooltip = () => ImGui.SetTooltip("Close"),
+        });
+        collapseButton = new TitleBarButton
+        {
+            Icon = FontAwesomeIcon.ChevronDown,
+            IconOffset = new Vector2(2.5f,1),
+            Priority = -2,
+            Click = _ =>
+            {
+                var collapsed = !ImGui.IsWindowCollapsed();
+                ImGui.SetWindowCollapsed(collapsed);
+                collapseButton.Icon = collapsed ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronDown;
+            },
+            ShowTooltip = () => ImGui.SetTooltip("Collapse"),
+        };
+        TitleBarButtons.Add(collapseButton);
     }
 
     public void OpenAchievements(string? achievementId = null)
@@ -85,17 +110,21 @@ public sealed class MainWindow : Window
     public override void PreDraw()
     {
         UiStyle.PushWindowDefaults();
+        previousMenuButtonPosition = ImGui.GetStyle().WindowMenuButtonPosition;
+        ImGui.GetStyle().WindowMenuButtonPosition = ImGuiDir.None;
         base.PreDraw();
     }
 
     public override void PostDraw()
     {
         base.PostDraw();
+        ImGui.GetStyle().WindowMenuButtonPosition = previousMenuButtonPosition;
         UiStyle.PopWindowDefaults();
     }
 
     public override void Draw()
     {
+        collapseButton.Icon = FontAwesomeIcon.ChevronDown;
         var leaderboardVisible = false;
         using var tabs = ImRaii.TabBar("lapcat.tabs", ImGuiTabBarFlags.None);
         if (tabs)
