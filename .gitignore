@@ -409,3 +409,4 @@ bin/
 
 # Local diagnostic tools
 /Tests/
+.idea/

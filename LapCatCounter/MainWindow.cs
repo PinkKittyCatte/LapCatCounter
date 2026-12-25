@@ -645,6 +645,10 @@ public sealed class MainWindow : Window
     
         }
         leaderboardUi.DrawSettings(plugin.Leaderboard);
+        using (UiWidgets.SettingsSection("Plugin updates"))
+        {
+            if (ImGui.Button("View update notes")) plugin.OpenUpdateNotes();
+        }
     }
 
 

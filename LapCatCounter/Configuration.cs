@@ -7,11 +7,9 @@ namespace LapCatCounter;
 public sealed class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 4;
-
-    // Achievement tracking is always active. This option controls notifications only.
     public bool ShowAchievementNotifications { get; set; } = true;
+    public string LastSeenUpdateVersion { get; set; } = "";
     public string StatisticsIntegritySecret { get; set; } = "";
-
     public float Radius { get; set; } = 1.15f;
     public float XYThreshold { get; set; } = 0.32f;
     public float StartXYThreshold { get; set; } = 0.40f;

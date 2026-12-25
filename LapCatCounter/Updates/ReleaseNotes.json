@@ -1,0 +1,21 @@
+[
+  {
+    "Version": "1.1.3.2",
+    "Title": "Update notes, now with more notes",
+    "Highlights": [
+      "Added an in-game update notice that opens once for new release notes. Reopen it any time from Settings under Plugin updates.",
+      "The confirmation button picks a random playful message each time the window opens. Yes, totally read that counts."
+    ]
+  },
+  {
+    "Version": "1.1.3.1",
+    "Title": "Leaderboards and a tidier Lap Cat Counter",
+    "Highlights": [
+      "View the public top 20 in the Leaderboard tab. Rankings update automatically while the tab is open.",
+      "Want to join? Open Settings, accept the sharing notice and choose a unique username. Sharing is optional and off by default.",
+      "Save your recovery key to restore your leaderboard profile on another PC. Local lap history stays on your own installation.",
+      "Settings, tables and the search toolbar have cleaner spacing and resizing behavior.",
+      "The close and collapse buttons now have consistent spacing, and the collapse arrow reflects the window state."
+    ]
+  }
+]

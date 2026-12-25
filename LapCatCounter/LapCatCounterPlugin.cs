@@ -36,6 +36,7 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
     private readonly Configuration cfg;
     private readonly LapTracker tracker;
     private readonly MainWindow window;
+    private readonly LapCatCounter.Updates.UpdateNoticeWindow? updateNotice;
     private readonly EmoteHook emoteHook;
     private readonly LapCatStatisticsManager statisticsManager;
     private readonly Dictionary<string, DalamudLinkPayload> achievementLinks = new(StringComparer.Ordinal);
@@ -158,6 +159,15 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
 
         window = new MainWindow(cfg, tracker, statisticsManager, SaveConfig, emoteHook, this);
         ws.AddWindow(window);
+        try
+        {
+            updateNotice = new LapCatCounter.Updates.UpdateNoticeWindow(cfg, SaveConfig);
+            ws.AddWindow(updateNotice);
+        }
+        catch (Exception ex)
+        {
+            log.Warning(ex, "[LapCatCounter] Update notes could not load! Oh nyo!");
+        }
         for (var index = 0; index < statisticsManager.Achievements.Definitions.Count; index++)
         {
             var definition = statisticsManager.Achievements.Definitions[index];
@@ -358,7 +368,13 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
 
     private void Draw()
     {
+        updateNotice?.CheckForUpdate(clientState.IsLoggedIn);
         ws.Draw();
+    }
+
+    internal void OpenUpdateNotes()
+    {
+        if (updateNotice is not null) updateNotice.IsOpen = true;
     }
 
     public void Dispose()
