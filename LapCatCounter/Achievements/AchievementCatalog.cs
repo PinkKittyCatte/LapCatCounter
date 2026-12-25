@@ -10,6 +10,10 @@ public static class AchievementCatalog
 {
     public static IReadOnlyList<AchievementDefinition> All { get; } = new AchievementDefinition[]
     {
+        new("calendar_full_month", "Fully Booked", "Sit in someone's lap on every local date of a calendar month (28, 29, 30 or 31 days).", 1,
+            CustomEvaluator: s => CalendarAttendance(s, DateOnly.FromDateTime(DateTime.Now), false)),
+        new("calendar_full_year", "A Year in Laps", "Sit in someone's lap on every local date from January 1 through December 31, including February 29 in leap years.", 1,
+            CustomEvaluator: s => CalendarAttendance(s, DateOnly.FromDateTime(DateTime.Now), true)),
         new("first_lapcat", "First LapCat", "Share your first lap.", 1, AchievementStatistic.TotalRawSessions),
         new("sits_5", "Getting Comfortable", "Earn credit for 5 lap sessions.", 5, AchievementStatistic.AchievementSessionCredits),
         new("sits_10", "Settle In", "Earn credit for 10 lap sessions.", 10, AchievementStatistic.AchievementSessionCredits),
@@ -149,6 +153,22 @@ public static class AchievementCatalog
                     .Intersect(c.SocialProgress.HostedDays, StringComparer.Ordinal))
                 .GroupBy(day => day, StringComparer.Ordinal).Select(g => g.LongCount()).DefaultIfEmpty(0).Max()),
     };
+
+    internal static long CalendarAttendance(LapCatStatistics statistics, DateOnly today, bool wholeYear)
+    {
+        var days = statistics.Characters.Values.SelectMany(c => c.SocialProgress.VisitedDays)
+            .Select(day => DateOnly.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var date) ? (DateOnly?)date : null)
+            .Where(day => day.HasValue && day.Value <= today)
+            .Select(day => day!.Value).Distinct();
+        foreach (var period in days.GroupBy(day => (day.Year, Month: wholeYear ? 1 : day.Month)))
+        {
+            var required = wholeYear ? (DateTime.IsLeapYear(period.Key.Year) ? 366 : 365)
+                : DateTime.DaysInMonth(period.Key.Year, period.Key.Month);
+            if (period.Count() == required) return 1;
+        }
+        return 0;
+    }
 
     private static IEnumerable<string> SocialDays(LapCatCharacterStatistics character)
         => character.SocialProgress.VisitedDays.Union(character.SocialProgress.HostedDays, StringComparer.Ordinal);
