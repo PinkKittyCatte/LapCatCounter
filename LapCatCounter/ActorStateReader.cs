@@ -37,5 +37,3 @@ public static unsafe class ActorStateReader
             ? $"{mode} ({modeParam})"
             : "Unknown";
 }
-
-

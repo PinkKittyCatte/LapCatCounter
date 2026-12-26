@@ -233,6 +233,3 @@ public sealed unsafe class EmoteHook : IDisposable
         HookReady = false;
     }
 }
-
-
-

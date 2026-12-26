@@ -3,8 +3,11 @@
     "Version": "1.1.3.2",
     "Title": "Update notes, now with more notes",
     "Highlights": [
-      "Added an in-game update notice that opens once for new release notes. Reopen it any time from Settings under Plugin updates.",
-      "The confirmation button picks a random playful message each time the window opens. Yes, totally read that counts."
+      "Added an in-game update notice. Reopen it any time from Settings under Plugin updates.",
+      "Added a Calendar to track your laps over time",
+      "Added two achievements: Fully Booked for sitting in someone's lap every day of a calendar month, and A Year in Laps for every day from January 1 through December 31. Different people's laps count, hosting does not.",
+      "Want fewer achievements in your life? Turn off Enable achievements in Settings to hide the tab and silence achievement chat messages, toasts, and sounds. Saved progress stays intact so you cna enable and disable to your hearts content.",
+      "Freed up the tab bar! Statistics and Debug now open as separate resizable windows from Settings under Tools."
     ]
   },
   {

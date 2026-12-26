@@ -1,4 +1,4 @@
-using Dalamud.Bindings.ImGui;
+﻿using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Colors;
 using Dalamud.Interface.Utility;
@@ -32,8 +32,11 @@ public sealed class MainWindow : Window
     private readonly Action save;
     private readonly EmoteHook? emoteHook;
     private readonly LapCatCounterPlugin plugin;
+    internal ToolWindow StatisticsWindow { get; }
+    internal ToolWindow DebugWindow { get; }
 
     private readonly LeaderboardUi leaderboardUi = new();
+    private readonly LapCatCounter.Calendar.LapCalendarUi calendarUi = new();
     private ImGuiDir previousMenuButtonPosition;
     private readonly TitleBarButton collapseButton;
     private string search = "";
@@ -61,6 +64,8 @@ public sealed class MainWindow : Window
         this.save = save;
         this.emoteHook = emoteHook;
         this.plugin = plugin;
+        StatisticsWindow = new ToolWindow("Lap Cat Counter - Statistics", "lapcat.statistics", DrawStatisticsContent);
+        DebugWindow = new ToolWindow("Lap Cat Counter - Debug", "lapcat.debug", DrawDebugContent);
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -95,6 +100,7 @@ public sealed class MainWindow : Window
 
     public void OpenAchievements(string? achievementId = null)
     {
+        if (!cfg.AchievementsEnabled) return;
         IsOpen = true;
         selectAchievementsTab = true;
         focusedAchievementId = achievementId;
@@ -142,9 +148,10 @@ public sealed class MainWindow : Window
             if (tab)
                 DrawDirectionsTab();
 
-            var achievementFlags = selectAchievementsTab ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
-            using (var tab = ImRaii.TabItem("Achievements", achievementFlags))
+            if (cfg.AchievementsEnabled)
             {
+                var achievementFlags = selectAchievementsTab ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+                using var tab = ImRaii.TabItem("Achievements", achievementFlags);
                 if (tab)
                 {
                     selectAchievementsTab = false;
@@ -152,9 +159,9 @@ public sealed class MainWindow : Window
                 }
             }
 
-            using (var tab = ImRaii.TabItem("Statistics"))
+            using (var tab = ImRaii.TabItem("Calendar"))
             if (tab)
-                DrawStatisticsTab();
+                calendarUi.Draw(statisticsManager.Statistics, cfg, plugin.Calendar);
 
             using (var tab = ImRaii.TabItem("Leaderboard"))
             if (tab)
@@ -167,9 +174,6 @@ public sealed class MainWindow : Window
             if (tab)
                 DrawSettingsTab();
 
-            using (var tab = ImRaii.TabItem("Debug"))
-            if (tab)
-                DrawDebugTab();
         }
 
         plugin.Leaderboard?.SetViewing(leaderboardVisible);
@@ -389,17 +393,17 @@ public sealed class MainWindow : Window
             ImGui.TableNextRow();
 
             ImGui.TableSetColumnIndex(0);
-            ImGui.TextUnformatted(idx.ToString(CultureInfo.InvariantCulture));
+            DrawPersonCellText(idx.ToString(CultureInfo.InvariantCulture));
 
             ImGui.TableSetColumnIndex(1);
-            ImGui.TextUnformatted(p.DisplayName);
+            DrawPersonCellText(p.DisplayName);
 
             ImGui.TableSetColumnIndex(2);
-            ImGui.TextUnformatted(p.LapCount.ToString(CultureInfo.InvariantCulture));
+            DrawPersonCellText(p.LapCount.ToString(CultureInfo.InvariantCulture));
 
             ImGui.TableSetColumnIndex(3);
             ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey2);
-            ImGui.TextUnformatted(FormatLastLap(p.LastLapUtc));
+            DrawPersonCellText(FormatLastLap(p.LastLapUtc));
             ImGui.PopStyleColor();
 
             ImGui.TableSetColumnIndex(4);
@@ -407,12 +411,12 @@ public sealed class MainWindow : Window
 
             ImGui.TableSetColumnIndex(5);
             ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey2);
-            ImGui.TextUnformatted(UiWidgets.FormatDuration(TimeSpan.FromSeconds(p.TotalLapSeconds)));
+            DrawPersonCellText(UiWidgets.FormatDuration(TimeSpan.FromSeconds(p.TotalLapSeconds)));
             ImGui.PopStyleColor();
 
             ImGui.TableSetColumnIndex(6);
             ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey2);
-            ImGui.TextUnformatted(UiWidgets.FormatDuration(TimeSpan.FromSeconds(p.LongestLapSeconds)));
+            DrawPersonCellText(UiWidgets.FormatDuration(TimeSpan.FromSeconds(p.LongestLapSeconds)));
             ImGui.PopStyleColor();
         }
     }
@@ -457,35 +461,41 @@ public sealed class MainWindow : Window
             ImGui.TableNextRow();
 
             ImGui.TableSetColumnIndex(0);
-            ImGui.TextUnformatted(idx.ToString(CultureInfo.InvariantCulture));
+            DrawPersonCellText(idx.ToString(CultureInfo.InvariantCulture));
 
             ImGui.TableSetColumnIndex(1);
-            ImGui.TextUnformatted(p.DisplayName);
+            DrawPersonCellText(p.DisplayName);
 
             ImGui.TableSetColumnIndex(2);
-            ImGui.TextUnformatted(p.TimesISatInTheirLap.ToString(CultureInfo.InvariantCulture));
+            DrawPersonCellText(p.TimesISatInTheirLap.ToString(CultureInfo.InvariantCulture));
 
             ImGui.TableSetColumnIndex(3);
             ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey2);
-            ImGui.TextUnformatted(UiWidgets.FormatDuration(TimeSpan.FromSeconds(p.TimeISatInTheirLapSeconds)));
+            DrawPersonCellText(UiWidgets.FormatDuration(TimeSpan.FromSeconds(p.TimeISatInTheirLapSeconds)));
             ImGui.PopStyleColor();
 
             ImGui.TableSetColumnIndex(4);
-            ImGui.TextUnformatted(p.TimesTheySatInMyLap.ToString(CultureInfo.InvariantCulture));
+            DrawPersonCellText(p.TimesTheySatInMyLap.ToString(CultureInfo.InvariantCulture));
 
             ImGui.TableSetColumnIndex(5);
             ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey2);
-            ImGui.TextUnformatted(UiWidgets.FormatDuration(TimeSpan.FromSeconds(p.TimeTheySatInMyLapSeconds)));
+            DrawPersonCellText(UiWidgets.FormatDuration(TimeSpan.FromSeconds(p.TimeTheySatInMyLapSeconds)));
             ImGui.PopStyleColor();
 
             ImGui.TableSetColumnIndex(6);
             ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey2);
-            ImGui.TextUnformatted(FormatLastLap(p.LastLapUtc));
+            DrawPersonCellText(FormatLastLap(p.LastLapUtc));
             ImGui.PopStyleColor();
 
             ImGui.TableSetColumnIndex(7);
             DrawPersonActions(p, idx);
         }
+    }
+
+    private static void DrawPersonCellText(string text)
+    {
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 6 * ImGuiHelpers.GlobalScale);
+        ImGui.TextUnformatted(text);
     }
 
     private void DrawSharedToolbar()
@@ -497,19 +507,20 @@ public sealed class MainWindow : Window
             + ImGui.CalcTextSize("Recent only").X + 2 * gap + 76 * scale + ImGui.CalcTextSize("minutes").X;
         var actionsWidth = ImGui.CalcTextSize("Copy totals").X + ImGui.CalcTextSize("Reset all...").X + 48 * scale + gap;
         var labelWidth = ImGui.CalcTextSize("Search").X + gap;
-        var inline = available - recentWidth - actionsWidth - labelWidth - 2 * gap >= 180 * scale;
+        var searchSpace = available - recentWidth - actionsWidth - labelWidth - 2 * gap - 16 * scale;
+        var inline = searchSpace >= 120 * scale;
         using var toolbar = ImRaii.Group();
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Search");
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(Math.Max(80 * scale,inline
-            ? available - recentWidth - actionsWidth - labelWidth - 2 * gap
-            : available - labelWidth));
+        ImGui.SetNextItemWidth(Math.Max(80 * scale, Math.Min(300 * scale, inline
+            ? searchSpace
+            : available - labelWidth)));
         ImGui.InputTextWithHint("##lapcat.search","Search names...",ref search,120);
         if(inline) ImGui.SameLine();
         DrawRecentFilter();
         if(inline || available >= recentWidth + actionsWidth + gap)
-            ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(),ImGui.GetWindowContentRegionMax().X - actionsWidth));
+            ImGui.SameLine();
         DrawToolbarActions();
     }
 
@@ -633,8 +644,19 @@ public sealed class MainWindow : Window
                 save();
             }
         }
-        using (UiWidgets.SettingsSection("Achievement notifications"))
+        using (UiWidgets.SettingsSection("Achievements"))
         {
+            var enabled = cfg.AchievementsEnabled;
+            if (ImGui.Checkbox("Enable achievements", ref enabled))
+            {
+                cfg.AchievementsEnabled = enabled;
+                selectAchievementsTab = false;
+                focusedAchievementId = null;
+                if (enabled) statisticsManager.RefreshAchievements();
+                save();
+            }
+            ImGui.TextWrapped("Disable to hide the achievement tab and silence achievement chat messages, toasts, and sounds.");
+            using var disabled = ImRaii.Disabled(!cfg.AchievementsEnabled);
             bool notifications = cfg.ShowAchievementNotifications;
             if (ImGui.Checkbox("Show achievement toasts", ref notifications))
             {
@@ -645,6 +667,13 @@ public sealed class MainWindow : Window
     
         }
         leaderboardUi.DrawSettings(plugin.Leaderboard);
+        using (UiWidgets.SettingsSection("Tools"))
+        {
+            if (ImGui.Button("Open statistics"))
+                StatisticsWindow.IsOpen = true;
+            if (ImGui.Button("Open debug"))
+                DebugWindow.IsOpen = true;
+        }
         using (UiWidgets.SettingsSection("Plugin updates"))
         {
             if (ImGui.Button("View update notes")) plugin.OpenUpdateNotes();
@@ -709,7 +738,7 @@ public sealed class MainWindow : Window
         ImGui.Separator();
     }
 
-    private void DrawStatisticsTab()
+    private void DrawStatisticsContent()
     {
         DrawTopCards();
         ImGui.Spacing();
@@ -724,7 +753,8 @@ public sealed class MainWindow : Window
                 ImGui.TableSetupColumn("Statistic", ImGuiTableColumnFlags.WidthStretch, 1.15f);
                 ImGui.TableSetupColumn("Value", ImGuiTableColumnFlags.WidthStretch, 1.85f);
                 DrawStatisticRow("Total Sits", stats.TotalRawSessions.ToString("N0", CultureInfo.InvariantCulture));
-                DrawStatisticRow("Achievement Sessions", stats.AchievementSessionCredits.ToString("N0", CultureInfo.InvariantCulture));
+                if (cfg.AchievementsEnabled)
+                    DrawStatisticRow("Achievement Sessions", stats.AchievementSessionCredits.ToString("N0", CultureInfo.InvariantCulture));
                 DrawStatisticRow("I Sat In Their Lap", stats.TimesISatInTheirLaps.ToString("N0", CultureInfo.InvariantCulture));
                 DrawStatisticRow("They Sat In My Lap", stats.TimesTheySatInMyLap.ToString("N0", CultureInfo.InvariantCulture));
                 DrawStatisticRow("Credited Visits", stats.CreditedVisits.ToString("N0", CultureInfo.InvariantCulture));
@@ -740,8 +770,9 @@ public sealed class MainWindow : Window
                 DrawStatisticRow("Most Recent", FormatTimestamp(stats.MostRecentLapUtc));
             }
         }
-        ImGui.TextColored(ImGuiColors.DalamudGrey2,
-            "Session achievements can earn up to two credits per local calendar day. Total Sits still counts every real session.");
+        if (cfg.AchievementsEnabled)
+            using (ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.DalamudGrey2))
+                ImGui.TextWrapped("Session achievements can earn up to two credits per calendar day. Total Sits still counts every session.");
     }
 
     private static void DrawStatisticRow(string label, string value)
@@ -758,7 +789,7 @@ public sealed class MainWindow : Window
             ? utc.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture)
             : "Tracking begins with this update";
 
-    private void DrawDebugTab()
+    private void DrawDebugContent()
     {
         DrawTopCards();
         ImGui.Spacing();

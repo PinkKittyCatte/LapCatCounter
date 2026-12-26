@@ -46,11 +46,3 @@ public sealed class Configuration : IPluginConfiguration
         public long TimeTheySatInMyLapSeconds { get; set; } = 0;
     }
 }
-
-
-
-
-
-
-
-

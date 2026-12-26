@@ -30,6 +30,7 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
     private readonly IClientState clientState;
     private readonly IToastGui toast;
     internal LeaderboardClient? Leaderboard { get; }
+    internal Calendar.CalendarJournal? Calendar { get; private set; }
 
     private readonly WindowSystem ws = new("LapCatCounter");
 
@@ -152,6 +153,14 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
         {
             log.Warning(ex,"[LapCatCounter] Leaderboard could not initialize.");
         }
+        try
+        {
+            Calendar = new Calendar.CalendarJournal(pi.GetPluginConfigDirectory(), DateTime.UtcNow);
+        }
+        catch (Exception ex)
+        {
+            log.Warning(ex, "[LapCatCounter] Calendar recording could not initialize; existing files were preserved.");
+        }
         tracker.AttachStatistics(statisticsManager);
         tracker.SessionStarted += OnSessionStarted;
         tracker.SessionEnded += OnSessionEnded;
@@ -159,6 +168,8 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
 
         window = new MainWindow(cfg, tracker, statisticsManager, SaveConfig, emoteHook, this);
         ws.AddWindow(window);
+        ws.AddWindow(window.StatisticsWindow);
+        ws.AddWindow(window.DebugWindow);
         try
         {
             updateNotice = new LapCatCounter.Updates.UpdateNoticeWindow(cfg, SaveConfig);
@@ -214,15 +225,29 @@ public sealed class LapCatCounterPlugin : IDalamudPlugin
     private void OnSessionStarted(LapSessionStarted session)
     {
         statisticsManager.SessionStarted(session.CharacterKey, session.DisplayName, session.Role, session.StartedUtc, DateTime.Now);
+        RecordCalendar(calendar => calendar.SessionStarted(session.StartedUtc, session.Role));
     }
 
     private void OnSessionEnded(LapSessionEnded session)
     {
         statisticsManager.SessionEnded(session.CharacterKey, session.DisplayName, session.Role, session.Duration, session.EndedUtc);
+        RecordCalendar(calendar => calendar.SessionEnded(session.Duration, session.EndedUtc));
+    }
+
+    private void RecordCalendar(Action<Calendar.CalendarJournal> record)
+    {
+        if (Calendar is null) return;
+        try { record(Calendar); }
+        catch (Exception ex)
+        {
+            log.Warning(ex, "[LapCatCounter] Calendar recording stopped after a storage error.");
+            Calendar = null;
+        }
     }
 
     private void OnAchievementUnlocked(AchievementDefinition achievement)
     {
+        if (!cfg.AchievementsEnabled) return;
         if (cfg.ShowAchievementNotifications)
         {
             toast.ShowQuest($"Achievement Unlocked!\n🐱 {achievement.Name}\n{achievement.Description}", new QuestToastOptions

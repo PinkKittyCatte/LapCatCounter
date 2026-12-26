@@ -553,13 +553,3 @@ namespace LapCatCounter
         TimeSpan Duration,
         DateTime EndedUtc);
 }
-
-
-
-
-
-
-
-
-
-

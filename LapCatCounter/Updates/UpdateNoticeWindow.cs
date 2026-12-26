@@ -92,7 +92,7 @@ internal sealed class UpdateNoticeWindow : Window
                     {
                         ImGui.Bullet();
                         ImGui.SameLine();
-                        ImGui.TextUnformatted(highlight);
+                        ImGui.TextWrapped(highlight);
                     }
                 }
         }

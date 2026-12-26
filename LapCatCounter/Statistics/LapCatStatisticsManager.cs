@@ -17,6 +17,7 @@ public sealed class LapCatStatisticsManager
     private readonly string filePath;
     private readonly byte[] integrityKey;
     private readonly Action<string, Exception?> logWarning;
+    private readonly Configuration configuration;
     private readonly JsonSerializerOptions jsonOptions = new() { WriteIndented = false };
 
     public LapCatStatistics Statistics { get; private set; }
@@ -30,6 +31,7 @@ public sealed class LapCatStatisticsManager
         Action saveConfiguration)
     {
         this.logWarning = logWarning;
+        this.configuration = configuration;
         Directory.CreateDirectory(configDirectory);
         filePath = Path.Combine(configDirectory, "LapCatStatistics.json");
 
@@ -68,8 +70,14 @@ public sealed class LapCatStatisticsManager
         var reconciliationTime = migrated
             ? Statistics.MostRecentLapUtc ?? DateTime.UtcNow.AddHours(-3)
             : DateTime.UtcNow;
-        Achievements.Evaluate(reconciliationTime, suppressNotifications: true);
+        if (configuration.AchievementsEnabled)
+            Achievements.Evaluate(reconciliationTime, suppressNotifications: true);
         Save();
+        if (!ParseDay(configuration.CalendarTrackingStartedLocalDay).HasValue)
+        {
+            configuration.CalendarTrackingStartedLocalDay = DateTime.Now.ToString(DayFormat, CultureInfo.InvariantCulture);
+            saveConfiguration();
+        }
     }
 
     public void SessionStarted(
@@ -223,8 +231,16 @@ public sealed class LapCatStatisticsManager
 
     private void EvaluateAndSave(DateTime nowUtc)
     {
-        foreach (var achievement in Achievements.Evaluate(NormalizeUtc(nowUtc)))
-            AchievementUnlocked?.Invoke(achievement);
+        if (configuration.AchievementsEnabled)
+            foreach (var achievement in Achievements.Evaluate(NormalizeUtc(nowUtc)))
+                AchievementUnlocked?.Invoke(achievement);
+        Save();
+    }
+
+    public void RefreshAchievements()
+    {
+        if (!configuration.AchievementsEnabled) return;
+        Achievements.Evaluate(DateTime.UtcNow, suppressNotifications: true);
         Save();
     }
 
