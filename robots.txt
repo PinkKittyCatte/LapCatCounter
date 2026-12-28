@@ -1,0 +1,6 @@
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: claude-web
+User-agent: PerplexityBot
+User-agent: __usage_ai-training
+Disallow: /
