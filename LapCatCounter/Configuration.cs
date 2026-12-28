@@ -8,6 +8,8 @@ public sealed class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 4;
     public bool AchievementsEnabled { get; set; } = true;
+    public bool CalendarEnabled { get; set; } = true;
+    public bool LeaderboardEnabled { get; set; } = true;
     public bool ShowAchievementNotifications { get; set; } = true;
     public string LastSeenUpdateVersion { get; set; } = "";
     public string CalendarTrackingStartedLocalDay { get; set; } = "";

@@ -159,15 +159,20 @@ public sealed class MainWindow : Window
                 }
             }
 
-            using (var tab = ImRaii.TabItem("Calendar"))
-            if (tab)
-                calendarUi.Draw(statisticsManager.Statistics, cfg, plugin.Calendar);
-
-            using (var tab = ImRaii.TabItem("Leaderboard"))
-            if (tab)
+            if (cfg.CalendarEnabled)
             {
-                leaderboardVisible = true;
-                leaderboardUi.DrawBoard(plugin.Leaderboard);
+                using var tab = ImRaii.TabItem("Calendar");
+                if (tab) calendarUi.Draw(statisticsManager.Statistics, cfg, plugin.Calendar);
+            }
+
+            if (cfg.LeaderboardEnabled)
+            {
+                using var tab = ImRaii.TabItem("Leaderboard");
+                if (tab)
+                {
+                    leaderboardVisible = true;
+                    leaderboardUi.DrawBoard(plugin.Leaderboard);
+                }
             }
 
             using (var tab = ImRaii.TabItem("Settings"))
@@ -644,10 +649,11 @@ public sealed class MainWindow : Window
                 save();
             }
         }
-        using (UiWidgets.SettingsSection("Achievements"))
+        using (UiWidgets.SettingsSection("Feature Removal"))
         {
+            ImGui.TextWrapped("Uncheck a feature to hide its tab. Saved data is kept.");
             var enabled = cfg.AchievementsEnabled;
-            if (ImGui.Checkbox("Enable achievements", ref enabled))
+            if (ImGui.Checkbox("Achievements", ref enabled))
             {
                 cfg.AchievementsEnabled = enabled;
                 selectAchievementsTab = false;
@@ -655,7 +661,25 @@ public sealed class MainWindow : Window
                 if (enabled) statisticsManager.RefreshAchievements();
                 save();
             }
-            ImGui.TextWrapped("Disable to hide the achievement tab and silence achievement chat messages, toasts, and sounds.");
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Disabling achievements also silences achievement chat messages, toasts, and sounds.");
+            var calendarEnabled = cfg.CalendarEnabled;
+            if (ImGui.Checkbox("Calendar", ref calendarEnabled))
+            {
+                cfg.CalendarEnabled = calendarEnabled;
+                save();
+            }
+            var leaderboardEnabled = cfg.LeaderboardEnabled;
+            if (ImGui.Checkbox("Leaderboard", ref leaderboardEnabled))
+            {
+                cfg.LeaderboardEnabled = leaderboardEnabled;
+                save();
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Hides the tab. Sharing is controlled separately under Online leaderboard.");
+        }
+        using (UiWidgets.SettingsSection("Achievement notifications"))
+        {
             using var disabled = ImRaii.Disabled(!cfg.AchievementsEnabled);
             bool notifications = cfg.ShowAchievementNotifications;
             if (ImGui.Checkbox("Show achievement toasts", ref notifications))

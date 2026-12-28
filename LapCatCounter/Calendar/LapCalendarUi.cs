@@ -55,7 +55,6 @@ internal sealed class LapCalendarUi
         ImGui.TextColored(Accent, month.ToString("MMMM yyyy", culture));
         ImGui.Spacing();
         ImGui.TextUnformatted($"{history.ActiveDaysInMonth(month)} recorded lap days this month");
-        ImGui.TextWrapped("Highlighted dates have lap activity. Hover said dates for details.");
         if (journal is null) ImGui.TextWrapped("Daily calendar recording is unavailable. Check the plugin log for details.");
         ImGui.Spacing();
         var firstDay = culture.DateTimeFormat.FirstDayOfWeek;
@@ -101,7 +100,7 @@ internal sealed class LapCalendarUi
                     if (ImGui.IsItemHovered())
                     {
                         var detail = future ? "Future date." : active ? "A lap session started on this date."
-                            : date < history.TrackingStarted ? "No activity found. Hostory prior to v1.1.3.2 may be incomplete."
+                            : date < history.TrackingStarted ? "No activity found. History prior to v1.1.3.2 may be incomplete."
                             : "No lap session starts recorded on this date.";
                         if (hasDailyCounts)
                         {
@@ -117,7 +116,7 @@ internal sealed class LapCalendarUi
             }
         }
         ImGui.Spacing();
-        ImGui.TextWrapped("Earliest retained history: " + history.Earliest.ToString("d", culture)
+        ImGui.TextWrapped("Earliest history: " + history.Earliest.ToString("d", culture)
             + ". Calendar tracking began: " + history.TrackingStarted.ToString("d", culture) + ".");
     }
 }
